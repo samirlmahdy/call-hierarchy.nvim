@@ -326,9 +326,13 @@ local function format_row(row)
   elseif node.children and #node.children == 0 then
     add(cfg.icons.chevron_leaf .. ' ', 'CallHierarchyChevron')
   elseif node.expanded then
+    local from = #text
     add(cfg.icons.chevron_open .. ' ', 'CallHierarchyChevron')
+    row.chevron = { from = from, to = from + #cfg.icons.chevron_open }
   else
+    local from = #text
     add(cfg.icons.chevron_closed .. ' ', 'CallHierarchyChevron')
+    row.chevron = { from = from, to = from + #cfg.icons.chevron_closed }
   end
 
   add(kind_icon(node.item.kind) .. ' ', kind_hl(node.item.kind))
@@ -974,6 +978,21 @@ local function set_keymaps()
   map('close', function()
     M.close()
   end)
+
+  -- Clicking a chevron toggles expansion, like VS Code's twisty. Anywhere else
+  -- the click falls through to Neovim's built-in mouse handling.
+  vim.keymap.set('n', '<LeftMouse>', function()
+    local pos = vim.fn.getmousepos()
+    local row = S.rows[pos.line]
+    local chevron = row and row.chevron
+    local col = pos.column - 1
+    if pos.winid == S.win.tree and chevron and col >= chevron.from and col < chevron.to then
+      api.nvim_win_set_cursor(S.win.tree, { pos.line, 0 })
+      toggle_expand(row.node)
+      return
+    end
+    api.nvim_feedkeys(api.nvim_replace_termcodes('<LeftMouse>', true, false, true), 'n', false)
+  end, { buffer = buf, nowait = true, silent = true, desc = 'CallHierarchy: click chevron to toggle expand' })
 end
 
 local function set_autocmds()
